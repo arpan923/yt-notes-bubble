@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,3 +33,13 @@ jobs:
         with:
           name: YT-Notes-Bubble-APK
           path: YT-Notes-Bubble.apk
+
+      - name: Publish APK as a download (Releases → "latest")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest -y --cleanup-tag || true
+          gh release create latest YT-Notes-Bubble.apk \
+            --target "$GITHUB_SHA" \
+            --title "YT Notes Bubble (latest)" \
+            --notes "Open this page on your phone and tap YT-Notes-Bubble.apk to download."
