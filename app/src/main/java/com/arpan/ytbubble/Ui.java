@@ -15,7 +15,7 @@ public final class Ui {
 
     private Ui() {}
 
-    public static final int ORANGE = 0xFFF57C00;
+    public static final int BRAND = 0xFFD32F2F;
     public static final int TEXT = 0xFF212121;
     public static final int MUTED = 0xFF757575;
 
@@ -61,11 +61,11 @@ public final class Ui {
         return t;
     }
 
-    /** Filled orange button. */
+    /** Filled red button. */
     public static Button primary(Context c, String label, View.OnClickListener l) {
         Button b = button(c, label, l);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(ORANGE);
+        bg.setColor(BRAND);
         bg.setCornerRadius(dp(c, 10));
         b.setBackground(bg);
         b.setTextColor(Color.WHITE);
@@ -77,10 +77,10 @@ public final class Ui {
         Button b = button(c, label, l);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.WHITE);
-        bg.setStroke(dp(c, 1.5f), ORANGE);
+        bg.setStroke(dp(c, 1.5f), BRAND);
         bg.setCornerRadius(dp(c, 10));
         b.setBackground(bg);
-        b.setTextColor(ORANGE);
+        b.setTextColor(BRAND);
         return b;
     }
 

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="white">#FFFFFFFF</color>
-    <color name="orange">#FFF57C00</color>
-    <color name="orange_dark">#FFE65100</color>
-    <color name="red_dot">#FFE53935</color>
+    <color name="brand">#FFD32F2F</color>
+    <color name="brand_dark">#FFB71C1C</color>
 </resources>

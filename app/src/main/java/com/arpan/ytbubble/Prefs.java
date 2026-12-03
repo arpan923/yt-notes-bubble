@@ -15,12 +15,12 @@ public final class Prefs {
             "You are an expert teacher. Convert the YouTube video transcript below into well-structured lecture notes.\n"
             + "\n"
             + "Format:\n"
-            + "1. Title and a 2-3 line overview of the lecture\n"
-            + "2. Sections with clear headings, in the same order as the lecture\n"
-            + "3. Key terms and definitions in bold\n"
-            + "4. Formulas, steps and worked examples written out clearly\n"
-            + "5. Important points / exam tips\n"
-            + "6. A short summary, then 5 quick revision questions with answers\n"
+            + "Title and a 2-3 line overview of the lecture\n"
+            + "Sections with clear headings, in the same order as the lecture\n"
+            + "Key terms and definitions in bold\n"
+            + "Formulas, steps and worked examples written out clearly\n"
+            + "Important points / exam tips\n"
+            + "A short summary, then 5 quick revision questions with answers\n"
             + "\n"
             + "Rules: use simple language; fix obvious transcription mistakes; don't add facts that aren't in "
             + "the transcript unless you mark them as \"Note:\". Write the notes in English even if the "
@@ -31,12 +31,13 @@ public final class Prefs {
     }
 
     public static String prompt(Context c) {
-        String p = sp(c).getString("prompt", null);
+        // "prompt_v2": settings saved by the old version (numbered list) are not reused.
+        String p = sp(c).getString("prompt_v2", null);
         return (p == null || p.trim().isEmpty()) ? DEFAULT_PROMPT : p;
     }
 
     public static void setPrompt(Context c, String p) {
-        sp(c).edit().putString("prompt", p).apply();
+        sp(c).edit().putString("prompt_v2", p).apply();
     }
 
     public static boolean timestamps(Context c) {

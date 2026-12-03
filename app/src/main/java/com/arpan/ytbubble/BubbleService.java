@@ -16,10 +16,13 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.graphics.Color;
 import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 /** Keeps the floating bubble on screen (over YouTube or any other app). */
@@ -33,6 +36,12 @@ public class BubbleService extends Service {
     private WindowManager wm;
     private ImageView bubble;
     private WindowManager.LayoutParams lp;
+
+    // The ✕ target shown at the bottom of the screen while the bubble is being dragged.
+    private TextView closeTarget;
+    private WindowManager.LayoutParams closeLp;
+    private boolean closeShown;
+    private boolean overClose;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -59,6 +68,9 @@ public class BubbleService extends Service {
     public void onDestroy() {
         running = false;
         handler.removeCallbacksAndMessages(null);
+        if (closeTarget != null && wm != null) {
+            try { wm.removeView(closeTarget); } catch (Exception ignored) { }
+        }
         if (bubble != null && wm != null) {
             try { wm.removeView(bubble); } catch (Exception ignored) { }
         }
@@ -105,7 +117,7 @@ public class BubbleService extends Service {
         }
         wm = getSystemService(WindowManager.class);
         final int size = Ui.dp(this, 56);
-        final int pad = Ui.dp(this, 10);
+        final int pad = Ui.dp(this, 9);
 
         bubble = new ImageView(this);
         bubble.setImageResource(R.drawable.ic_logo);
@@ -127,13 +139,8 @@ public class BubbleService extends Service {
         bubble.setOnTouchListener(new View.OnTouchListener() {
             float downX, downY;
             int startX, startY;
-            boolean moved, longFired;
+            boolean moved;
             final int slop = Ui.dp(BubbleService.this, 8);
-            final Runnable longPress = () -> {
-                longFired = true;
-                Toast.makeText(BubbleService.this, "Bubble closed", Toast.LENGTH_SHORT).show();
-                stopSelf();
-            };
 
             @Override
             public boolean onTouch(View v, MotionEvent e) {
@@ -144,40 +151,119 @@ public class BubbleService extends Service {
                         startX = lp.x;
                         startY = lp.y;
                         moved = false;
-                        longFired = false;
-                        handler.postDelayed(longPress, 800);
+                        overClose = false;
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                         if (!moved && Math.hypot(dx, dy) > slop) {
                             moved = true;
-                            handler.removeCallbacks(longPress);
+                            showCloseTarget();
                         }
                         if (moved) {
-                            lp.x = startX + (int) dx;
-                            lp.y = startY + (int) dy;
+                            int x = startX + (int) dx;
+                            int y = startY + (int) dy;
+                            updateOverClose(x, y, size);
+                            if (overClose) {
+                                // Snap the bubble onto the ✕.
+                                lp.x = closeLp.x + (closeLp.width - size) / 2;
+                                lp.y = closeLp.y + (closeLp.height - size) / 2;
+                            } else {
+                                lp.x = x;
+                                lp.y = y;
+                            }
                             safeUpdate();
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
-                        handler.removeCallbacks(longPress);
-                        if (longFired) return true;
                         if (!moved) {
                             openPanel();
-                        } else {
-                            snapToEdge(size);
+                            return true;
                         }
+                        if (overClose) {
+                            hideCloseTarget();
+                            Toast.makeText(BubbleService.this, "Bubble closed", Toast.LENGTH_SHORT).show();
+                            stopSelf();
+                            return true;
+                        }
+                        hideCloseTarget();
+                        snapToEdge(size);
                         return true;
                     case MotionEvent.ACTION_CANCEL:
-                        handler.removeCallbacks(longPress);
+                        hideCloseTarget();
+                        if (moved) snapToEdge(size);
                         return true;
                 }
                 return false;
             }
         });
 
+        createCloseTarget();
         wm.addView(bubble, lp);
     }
+
+    // ---------------------------------------------------------------- ✕ close target
+
+    /** Adds the ✕ window once, hidden, before the bubble so the bubble always sits above it. */
+    private void createCloseTarget() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int t = Ui.dp(this, 64);
+
+        closeTarget = new TextView(this);
+        closeTarget.setText("✕");
+        closeTarget.setTextSize(26);
+        closeTarget.setTextColor(Color.WHITE);
+        closeTarget.setGravity(Gravity.CENTER);
+        closeTarget.setBackgroundResource(R.drawable.dismiss_bg);
+        closeTarget.setVisibility(View.GONE);
+
+        closeLp = new WindowManager.LayoutParams(t, t,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                PixelFormat.TRANSLUCENT);
+        closeLp.gravity = Gravity.TOP | Gravity.START;
+        closeLp.x = (dm.widthPixels - t) / 2;
+        closeLp.y = dm.heightPixels - t - Ui.dp(this, 72);
+
+        try {
+            wm.addView(closeTarget, closeLp);
+        } catch (Exception e) {
+            closeTarget = null;
+        }
+    }
+
+    private void showCloseTarget() {
+        if (closeShown || closeTarget == null) return;
+        closeShown = true;
+        closeTarget.setScaleX(1f);
+        closeTarget.setScaleY(1f);
+        closeTarget.setAlpha(0f);
+        closeTarget.setVisibility(View.VISIBLE);
+        closeTarget.animate().alpha(1f).setDuration(150).start();
+    }
+
+    private void hideCloseTarget() {
+        overClose = false;
+        if (!closeShown || closeTarget == null) return;
+        closeShown = false;
+        closeTarget.animate().cancel();
+        closeTarget.setVisibility(View.GONE);
+    }
+
+    /** Checks whether the dragged bubble is close enough to the ✕, and highlights the ✕ if so. */
+    private void updateOverClose(int x, int y, int size) {
+        if (!closeShown || closeLp == null) return;
+        float bx = x + size / 2f, by = y + size / 2f;
+        float cx = closeLp.x + closeLp.width / 2f, cy = closeLp.y + closeLp.height / 2f;
+        boolean near = Math.hypot(bx - cx, by - cy) < Ui.dp(this, 80);
+        if (near != overClose) {
+            overClose = near;
+            float scale = near ? 1.25f : 1f;
+            closeTarget.animate().scaleX(scale).scaleY(scale).setDuration(120).start();
+            if (near) bubble.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        }
+    }
+
+    // ---------------------------------------------------------------- helpers
 
     private void openPanel() {
         Intent i = new Intent(this, PanelActivity.class)

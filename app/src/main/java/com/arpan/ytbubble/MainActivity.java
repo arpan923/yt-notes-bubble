@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
                 + "3. Tap \"Send to Claude\" → in Claude, tap Send.\n"
                 + "4. To keep the notes here: long-press Claude's reply → Share → YT Notes Bubble.\n\n"
                 + "Shortcut: in YouTube, Share → YT Notes Bubble also works.\n"
-                + "Drag the bubble to move it · long-press it to close it."), 0);
+                + "Drag the bubble to move it · drag it onto the ✕ at the bottom to close it."), 0);
 
         // ---- Saved notes
         Ui.add(col, Ui.heading(this, "Saved notes"), 0);
